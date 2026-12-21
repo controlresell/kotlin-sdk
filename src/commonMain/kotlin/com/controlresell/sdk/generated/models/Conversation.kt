@@ -36,6 +36,7 @@ import kotlinx.serialization.encoding.*
  * @param accountId 
  * @param unread 
  * @param pinned 
+ * @param aiEnabled 
  * @param updatedAt 
  * @param platform 
  * @param buyerLogin 
@@ -54,6 +55,8 @@ data class Conversation (
     @SerialName(value = "unread") @Required val unread: kotlin.Boolean,
 
     @SerialName(value = "pinned") @Required val pinned: kotlin.Boolean,
+
+    @SerialName(value = "aiEnabled") @Required val aiEnabled: kotlin.Boolean,
 
     @SerialName(value = "updatedAt") @Required val updatedAt: kotlin.time.Instant,
 

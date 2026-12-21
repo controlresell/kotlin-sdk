@@ -23,13 +23,18 @@
 
 package com.controlresell.sdk.generated.apis
 
+import com.controlresell.sdk.generated.models.AnswerOfferRequest
 import com.controlresell.sdk.generated.models.Conversation
+import com.controlresell.sdk.generated.models.ConversationAiRequest
+import com.controlresell.sdk.generated.models.ConversationItemPage
 import com.controlresell.sdk.generated.models.ConversationPage
 import com.controlresell.sdk.generated.models.ErrorResponse
 import com.controlresell.sdk.generated.models.Message
 import com.controlresell.sdk.generated.models.MessagePage
 import com.controlresell.sdk.generated.models.SendMessageRequest
 import com.controlresell.sdk.generated.models.SendOfferRequest
+import com.controlresell.sdk.generated.models.ShippingExtension
+import com.controlresell.sdk.generated.models.ShippingExtensionRequest
 
 import com.controlresell.sdk.generated.infrastructure.*
 import io.ktor.client.HttpClient
@@ -61,6 +66,41 @@ open class ConversationsApi : ApiClient {
     ): super(baseUrl = baseUrl, httpClient = httpClient)
 
     /**
+     * Accept or decline a buyer&#39;s offer
+     * Accepts (&#x60;accept: true&#x60;) or declines (&#x60;accept: false&#x60;) a buyer&#39;s offer in one of the seller&#39;s conversations, like the « Accepter » / « Refuser » buttons of the app. Accepting fixes the sale price at the offer&#39;s price; neither can be undone. The offer&#39;s status is written at once and the account&#39;s browser does it on the marketplace. &#x60;offerId&#x60; is the &#x60;offer.id&#x60; of a message of the conversation; only a buyer&#39;s offer still &#x60;PENDING&#x60; is answered: an offer already settled another way (the other answer, canceled, expired), or the seller&#39;s own, is a 409 &#x60;offer_not_pending&#x60;. The same answer sent again goes to the marketplace again, as from the app: this is how an answer whose job failed is retried. Requires &#x60;conversations:write&#x60;.
+     * @param id The conversation&#39;s identifier, a UUID.
+     * @param offerId The offer&#39;s identifier, a UUID: the &#x60;offer.id&#x60; of one of the conversation&#39;s messages.
+     * @param answerOfferRequest 
+     * @return Message
+     */
+    @Suppress("UNCHECKED_CAST")
+    open suspend fun answerOffer(id: kotlin.String, offerId: kotlin.String, answerOfferRequest: AnswerOfferRequest): HttpResponse<Message> {
+
+        val localVariableAuthNames = listOf<String>("bearerAuth")
+
+        val localVariableBody = answerOfferRequest
+
+        val localVariableQuery = mutableMapOf<String, List<String>>()
+        val localVariableHeaders = mutableMapOf<String, String>()
+
+        val localVariableConfig = RequestConfig<kotlin.Any?>(
+            RequestMethod.PUT,
+            "/api/public/v1/conversations/{id}/offers/{offerId}".replace("{" + "id" + "}", "$id").replace("{" + "offerId" + "}", "$offerId"),
+            query = localVariableQuery,
+            headers = localVariableHeaders,
+            requiresAuthentication = true,
+        )
+
+        return jsonRequest(
+            localVariableConfig,
+            localVariableBody,
+            localVariableAuthNames
+        ).wrap()
+    }
+
+
+
+    /**
      * Read one conversation
      * One conversation of the seller, by its identifier. Requires &#x60;conversations:read&#x60;.
      * @param id The conversation&#39;s identifier, a UUID.
@@ -80,6 +120,72 @@ open class ConversationsApi : ApiClient {
         val localVariableConfig = RequestConfig<kotlin.Any?>(
             RequestMethod.GET,
             "/api/public/v1/conversations/{id}".replace("{" + "id" + "}", "$id"),
+            query = localVariableQuery,
+            headers = localVariableHeaders,
+            requiresAuthentication = true,
+        )
+
+        return request(
+            localVariableConfig,
+            localVariableBody,
+            localVariableAuthNames
+        ).wrap()
+    }
+
+
+    /**
+     * Read the shipping-deadline extension of a conversation&#39;s sale
+     * Where the extension of the shipping deadline of the sale in one of the seller&#39;s conversations stands, as the conversation&#39;s « Prolonger le délai d&#39;envoi » button of the app reads it. A conversation with several sales to ship is about the oldest one that can still be asked for. On Vinted, a sale still to ship can receive ONE request for more time to ship, ever: Vinted asks the buyer to accept up to 5 more business days (the longest option it offers), and a buyer who refuses leaves the deadline unchanged. The state comes from ControlResell&#39;s data only (Vinted is not read): &#x60;AVAILABLE&#x60; (a Vinted sale still to ship, placed less than 14 days ago, never asked for: &#x60;orderId&#x60; can be asked now), &#x60;IN_PROGRESS&#x60; (sent, Vinted has not answered yet), &#x60;REQUESTED&#x60; (the buyer still has to accept it), &#x60;NOT_ALLOWED&#x60; (Vinted no longer offers it for this sale: nothing was sent), &#x60;UNAVAILABLE&#x60; (nothing to ask for: no sale to ship of less than 14 days, an account not connected or not on Vinted, or a request that kept failing). Requires &#x60;conversations:read&#x60;.
+     * @param id The conversation&#39;s identifier, a UUID.
+     * @return ShippingExtension
+     */
+    @Suppress("UNCHECKED_CAST")
+    open suspend fun getShippingExtension(id: kotlin.String): HttpResponse<ShippingExtension> {
+
+        val localVariableAuthNames = listOf<String>("bearerAuth")
+
+        val localVariableBody = 
+            io.ktor.client.utils.EmptyContent
+
+        val localVariableQuery = mutableMapOf<String, List<String>>()
+        val localVariableHeaders = mutableMapOf<String, String>()
+
+        val localVariableConfig = RequestConfig<kotlin.Any?>(
+            RequestMethod.GET,
+            "/api/public/v1/conversations/{id}/shipping-extension".replace("{" + "id" + "}", "$id"),
+            query = localVariableQuery,
+            headers = localVariableHeaders,
+            requiresAuthentication = true,
+        )
+
+        return request(
+            localVariableConfig,
+            localVariableBody,
+            localVariableAuthNames
+        ).wrap()
+    }
+
+
+    /**
+     * List the items of a conversation
+     * The seller&#39;s items a conversation is about, in one page (&#x60;nextCursor&#x60; is &#x60;null&#x60;), by identifier: a bundle the buyer made gives all its items. An item comes from a sale of the conversation, an offer or a bundle of it on the marketplace, or was removed from it (&#x60;link&#x60;). Each is a summary: the whole item is &#x60;GET /items/{id}&#x60;, its price is the listing&#39;s price now. The items of an offer&#39;s transaction (&#x60;transactionId&#x60;) are those whose &#x60;transactionIds&#x60; contain it, as known now; the offer&#39;s &#x60;originalPrice&#x60; is the total recorded with it. Requires &#x60;conversations:read&#x60;.
+     * @param id The conversation&#39;s identifier, a UUID.
+     * @return ConversationItemPage
+     */
+    @Suppress("UNCHECKED_CAST")
+    open suspend fun listConversationItems(id: kotlin.String): HttpResponse<ConversationItemPage> {
+
+        val localVariableAuthNames = listOf<String>("bearerAuth")
+
+        val localVariableBody = 
+            io.ktor.client.utils.EmptyContent
+
+        val localVariableQuery = mutableMapOf<String, List<String>>()
+        val localVariableHeaders = mutableMapOf<String, String>()
+
+        val localVariableConfig = RequestConfig<kotlin.Any?>(
+            RequestMethod.GET,
+            "/api/public/v1/conversations/{id}/items".replace("{" + "id" + "}", "$id"),
             query = localVariableQuery,
             headers = localVariableHeaders,
             requiresAuthentication = true,
@@ -185,6 +291,42 @@ open class ConversationsApi : ApiClient {
 
 
     /**
+     * Ask Vinted for more time to ship a sale
+     * Asks Vinted now for more time to ship the sale &#x60;orderId&#x60; of one of the seller&#39;s conversations, like the conversation&#39;s « Prolonger le délai d&#39;envoi » button of the app once confirmed: the sale&#39;s only request, which cannot be taken back; a message also goes to the buyer when the seller&#39;s automatic answers are on. Only the sale &#x60;GET&#x60; gives as &#x60;AVAILABLE&#x60; is asked for: another one, or nothing to ask for, is a 409 &#x60;shipping_extension_unavailable&#x60;, nothing sent, with where the named sale stands in &#x60;error.params&#x60; (&#x60;state&#x60;, &#x60;orderId&#x60;) and &#x60;saleToAsk&#x60; when the conversation&#39;s sale to ask for is now another one, which the seller has to confirm. The answer is &#x60;IN_PROGRESS&#x60;: read &#x60;GET&#x60; again later for Vinted&#39;s answer. On Vinted, a sale still to ship can receive ONE request for more time to ship, ever: Vinted asks the buyer to accept up to 5 more business days (the longest option it offers), and a buyer who refuses leaves the deadline unchanged. The state comes from ControlResell&#39;s data only (Vinted is not read): &#x60;AVAILABLE&#x60; (a Vinted sale still to ship, placed less than 14 days ago, never asked for: &#x60;orderId&#x60; can be asked now), &#x60;IN_PROGRESS&#x60; (sent, Vinted has not answered yet), &#x60;REQUESTED&#x60; (the buyer still has to accept it), &#x60;NOT_ALLOWED&#x60; (Vinted no longer offers it for this sale: nothing was sent), &#x60;UNAVAILABLE&#x60; (nothing to ask for: no sale to ship of less than 14 days, an account not connected or not on Vinted, or a request that kept failing). Requires &#x60;conversations:write&#x60; and an &#x60;Idempotency-Key&#x60;.
+     * @param id The conversation&#39;s identifier, a UUID.
+     * @param idempotencyKey 1 to 255 characters, unique per write: a retry with the same key and the same request answers the first response again (&#x60;Idempotent-Replayed: true&#x60;), without running the write twice.
+     * @param shippingExtensionRequest 
+     * @return ShippingExtension
+     */
+    @Suppress("UNCHECKED_CAST")
+    open suspend fun requestShippingExtension(id: kotlin.String, idempotencyKey: kotlin.String, shippingExtensionRequest: ShippingExtensionRequest): HttpResponse<ShippingExtension> {
+
+        val localVariableAuthNames = listOf<String>("bearerAuth")
+
+        val localVariableBody = shippingExtensionRequest
+
+        val localVariableQuery = mutableMapOf<String, List<String>>()
+        val localVariableHeaders = mutableMapOf<String, String>()
+        idempotencyKey?.apply { localVariableHeaders["Idempotency-Key"] = this.toString() }
+
+        val localVariableConfig = RequestConfig<kotlin.Any?>(
+            RequestMethod.POST,
+            "/api/public/v1/conversations/{id}/shipping-extension".replace("{" + "id" + "}", "$id"),
+            query = localVariableQuery,
+            headers = localVariableHeaders,
+            requiresAuthentication = true,
+        )
+
+        return jsonRequest(
+            localVariableConfig,
+            localVariableBody,
+            localVariableAuthNames
+        ).wrap()
+    }
+
+
+
+    /**
      * Send a message to the buyer
      * Sends a text message in one of the seller&#39;s conversations. The message is created at once and sent by the account&#39;s browser: its &#x60;status&#x60; follows the sending (read it on &#x60;GET /conversations/{id}/messages&#x60;). Requires &#x60;conversations:write&#x60; and an &#x60;Idempotency-Key&#x60;.
      * @param id The conversation&#39;s identifier, a UUID.
@@ -242,6 +384,40 @@ open class ConversationsApi : ApiClient {
         val localVariableConfig = RequestConfig<kotlin.Any?>(
             RequestMethod.POST,
             "/api/public/v1/conversations/{id}/offers".replace("{" + "id" + "}", "$id"),
+            query = localVariableQuery,
+            headers = localVariableHeaders,
+            requiresAuthentication = true,
+        )
+
+        return jsonRequest(
+            localVariableConfig,
+            localVariableBody,
+            localVariableAuthNames
+        ).wrap()
+    }
+
+
+
+    /**
+     * Turn the AI on or off in a conversation
+     * Turns the AI on (&#x60;enabled: true&#x60;) or off (&#x60;enabled: false&#x60;) in one of the seller&#39;s conversations, like the AI switch of the conversation in the app: off, the AI writes nothing more to this buyer; the other conversations keep the seller&#39;s settings. Sending the same value again changes nothing. Requires &#x60;conversations:write&#x60;.
+     * @param id The conversation&#39;s identifier, a UUID.
+     * @param conversationAiRequest 
+     * @return Conversation
+     */
+    @Suppress("UNCHECKED_CAST")
+    open suspend fun setConversationAi(id: kotlin.String, conversationAiRequest: ConversationAiRequest): HttpResponse<Conversation> {
+
+        val localVariableAuthNames = listOf<String>("bearerAuth")
+
+        val localVariableBody = conversationAiRequest
+
+        val localVariableQuery = mutableMapOf<String, List<String>>()
+        val localVariableHeaders = mutableMapOf<String, String>()
+
+        val localVariableConfig = RequestConfig<kotlin.Any?>(
+            RequestMethod.PUT,
+            "/api/public/v1/conversations/{id}/ai".replace("{" + "id" + "}", "$id"),
             query = localVariableQuery,
             headers = localVariableHeaders,
             requiresAuthentication = true,

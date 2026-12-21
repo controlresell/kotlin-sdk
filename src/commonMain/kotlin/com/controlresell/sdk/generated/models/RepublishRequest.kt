@@ -23,7 +23,9 @@
 
 package com.controlresell.sdk.generated.models
 
+import com.controlresell.sdk.generated.models.Money
 import com.controlresell.sdk.generated.models.PriceDropRequest
+import com.controlresell.sdk.generated.models.RepublishAiPhotos
 
 import kotlinx.serialization.*
 import kotlinx.serialization.descriptors.*
@@ -35,8 +37,10 @@ import kotlinx.serialization.encoding.*
  * @param accountIds 
  * @param priceDrop 
  * @param priceVariation 
+ * @param targetPrice 
  * @param allowIfDeleted 
  * @param scheduledAt 
+ * @param aiPhotos 
  */
 @Serializable
 
@@ -48,9 +52,13 @@ data class RepublishRequest (
 
     @SerialName(value = "priceVariation") val priceVariation: kotlin.String? = null,
 
+    @SerialName(value = "targetPrice") val targetPrice: Money? = null,
+
     @SerialName(value = "allowIfDeleted") val allowIfDeleted: kotlin.Boolean? = null,
 
-    @SerialName(value = "scheduledAt") val scheduledAt: kotlin.time.Instant? = null
+    @SerialName(value = "scheduledAt") val scheduledAt: kotlin.time.Instant? = null,
+
+    @SerialName(value = "aiPhotos") val aiPhotos: RepublishAiPhotos? = null
 
 ) {
 

@@ -24,7 +24,10 @@
 package com.controlresell.sdk.generated.apis
 
 import com.controlresell.sdk.generated.models.ErrorResponse
+import com.controlresell.sdk.generated.models.LabelSettings
+import com.controlresell.sdk.generated.models.LabelSettingsUpdateRequest
 import com.controlresell.sdk.generated.models.Order
+import com.controlresell.sdk.generated.models.OrderInvoice
 import com.controlresell.sdk.generated.models.OrderLabelPage
 import com.controlresell.sdk.generated.models.OrderPage
 
@@ -56,6 +59,38 @@ open class OrdersApi : ApiClient {
         baseUrl: String,
         httpClient: HttpClient
     ): super(baseUrl = baseUrl, httpClient = httpClient)
+
+    /**
+     * Read the seller&#39;s shipping label settings
+     * The seller&#39;s shipping label settings, as the app shows them. &#x60;disableAutomaticLabelCreation&#x60; is &#x60;true&#x60; when ControlResell does not create a new sale&#39;s label by itself. &#x60;dropOffType&#x60; is where the parcel is dropped off. &#x60;titleType&#x60; is what the banner on top of the label shows: the item&#39;s name, its SKU, both, or &#x60;NONE&#x60; for no banner. Open to every API key, whatever its scopes.
+     * @return LabelSettings
+     */
+    @Suppress("UNCHECKED_CAST")
+    open suspend fun getLabelSettings(): HttpResponse<LabelSettings> {
+
+        val localVariableAuthNames = listOf<String>("bearerAuth")
+
+        val localVariableBody = 
+            io.ktor.client.utils.EmptyContent
+
+        val localVariableQuery = mutableMapOf<String, List<String>>()
+        val localVariableHeaders = mutableMapOf<String, String>()
+
+        val localVariableConfig = RequestConfig<kotlin.Any?>(
+            RequestMethod.GET,
+            "/api/public/v1/orders/label-settings",
+            query = localVariableQuery,
+            headers = localVariableHeaders,
+            requiresAuthentication = true,
+        )
+
+        return request(
+            localVariableConfig,
+            localVariableBody,
+            localVariableAuthNames
+        ).wrap()
+    }
+
 
     /**
      * Read one order
@@ -92,7 +127,7 @@ open class OrdersApi : ApiClient {
 
     /**
      * List the shipping labels still to ship
-     * The shipping labels of the seller&#39;s orders waiting to be shipped (label ordered or sent to the seller, order not marked prepared), oldest order first, one page at a time. Each label names its order. The links are signed and expire: read them again rather than storing them. Requires &#x60;orders:read&#x60;.
+     * The shipping labels of the seller&#39;s orders waiting to be shipped (label ordered or sent to the seller, order not marked prepared, sold within the last 21 days), oldest order first, one page at a time. Each label names its order. The links are signed and expire: read them again rather than storing them. Requires &#x60;orders:read&#x60;.
      * @param limit Page size, 1 to 100 (50 by default). (optional, default to 50)
      * @param cursor The &#x60;nextCursor&#x60; of the previous page. (optional)
      * @return OrderLabelPage
@@ -164,7 +199,7 @@ open class OrdersApi : ApiClient {
      * The seller&#39;s sales and purchases, every status, the most recent first (by &#x60;date&#x60;, then &#x60;id&#x60;), one page at a time: pass the &#x60;nextCursor&#x60; of a page as &#x60;cursor&#x60; to read the next one, with the same filters (a cursor reused with other filters is an &#x60;invalid_cursor&#x60;). &#x60;bucket&#x60; narrows the list to the orders to ship or to pick up, as the app&#39;s Orders tab shows them. &#x60;from&#x60; and &#x60;to&#x60; go straight to a period: &#x60;from&#x60; is inclusive, &#x60;to&#x60; exclusive, and the period is read page by page like the whole list. An unknown filter value is a 400 &#x60;bad_request&#x60;. Requires &#x60;orders:read&#x60;.
      * @param limit Page size, 1 to 100 (50 by default). (optional, default to 50)
      * @param cursor The &#x60;nextCursor&#x60; of the previous page. (optional)
-     * @param bucket &#x60;to_send&#x60;: the sales to ship (with their label, or paid on a marketplace that ships without one); &#x60;to_pickup&#x60;: the purchases waiting at a pickup point. Every order when absent. (optional)
+     * @param bucket &#x60;to_send&#x60;: the sales to ship (with their label and sold within the last 21 days, or paid on a marketplace that ships without one); &#x60;to_pickup&#x60;: the purchases waiting at a pickup point. Every order when absent. (optional)
      * @param platform Only the orders of the seller&#39;s accounts on this marketplace, as &#x60;GET /accounts&#x60; names it (&#x60;VINTED&#x60;, &#x60;SHOPIFY&#x60;, &#x60;EBAY&#x60;...). (optional)
      * @param accountId Only the orders of this marketplace account (&#x60;GET /accounts&#x60;). (optional)
      * @param from Only the orders dated at or after this instant (inclusive), ISO-8601 with its offset, such as &#x60;2026-10-01T00:00:00Z&#x60;. (optional)
@@ -203,6 +238,74 @@ open class OrdersApi : ApiClient {
             localVariableAuthNames
         ).wrap()
     }
+
+
+    /**
+     * Make the invoice of an order, or make it again
+     * Makes the invoice of one of the seller&#39;s orders, like the « Générer la facture » button of the order in the app: an order without one gets it; an existing one is made anew with the same number, from the order and the seller&#39;s business profile as they are today (today&#39;s date, draft status, amounts and VAT recomputed; the old PDF is replaced), which cannot be taken back. It needs the seller&#39;s active business profile, set in the app: without it, a &#x60;422 no_active_business_profile&#x60;, nothing changed. A &#x60;422 invoice_generation_failed&#x60; says the new invoice could not be made after the previous one was deleted: the order may have no invoice now; retry once with a new &#x60;Idempotency-Key&#x60;. The answer gives the invoice&#39;s number, status, total and a signed link to its PDF that expires: download the PDF at once, no route reads the invoice again. Requires &#x60;orders:write&#x60; and an &#x60;Idempotency-Key&#x60;.
+     * @param id The order&#39;s identifier, a UUID.
+     * @param idempotencyKey 1 to 255 characters, unique per write: a retry with the same key and the same request answers the first response again (&#x60;Idempotent-Replayed: true&#x60;), without running the write twice.
+     * @return OrderInvoice
+     */
+    @Suppress("UNCHECKED_CAST")
+    open suspend fun makeOrderInvoice(id: kotlin.String, idempotencyKey: kotlin.String): HttpResponse<OrderInvoice> {
+
+        val localVariableAuthNames = listOf<String>("bearerAuth")
+
+        val localVariableBody = 
+            io.ktor.client.utils.EmptyContent
+
+        val localVariableQuery = mutableMapOf<String, List<String>>()
+        val localVariableHeaders = mutableMapOf<String, String>()
+        idempotencyKey?.apply { localVariableHeaders["Idempotency-Key"] = this.toString() }
+
+        val localVariableConfig = RequestConfig<kotlin.Any?>(
+            RequestMethod.POST,
+            "/api/public/v1/orders/{id}/invoice".replace("{" + "id" + "}", "$id"),
+            query = localVariableQuery,
+            headers = localVariableHeaders,
+            requiresAuthentication = true,
+        )
+
+        return request(
+            localVariableConfig,
+            localVariableBody,
+            localVariableAuthNames
+        ).wrap()
+    }
+
+
+    /**
+     * Replace the seller&#39;s shipping label settings
+     * Replaces the seller&#39;s shipping label settings, as the app saves them and the MCP tool &#x60;set_labels_preference&#x60; does: send the whole settings, as &#x60;GET&#x60; answers them. &#x60;disableAutomaticLabelCreation&#x60; is &#x60;true&#x60; when ControlResell does not create a new sale&#39;s label by itself. &#x60;dropOffType&#x60; is where the parcel is dropped off. &#x60;titleType&#x60; is what the banner on top of the label shows: the item&#39;s name, its SKU, both, or &#x60;NONE&#x60; for no banner. &#x60;dropOffType&#x60; is one of MAILBOX, PICKUP_POINT, &#x60;titleType&#x60; one of ITEM_NAME, SKU, BOTH, NONE; another value is refused (&#x60;400 bad_request&#x60;), nothing written. Requires &#x60;items:write&#x60;.
+     * @param labelSettingsUpdateRequest 
+     * @return LabelSettings
+     */
+    @Suppress("UNCHECKED_CAST")
+    open suspend fun updateLabelSettings(labelSettingsUpdateRequest: LabelSettingsUpdateRequest): HttpResponse<LabelSettings> {
+
+        val localVariableAuthNames = listOf<String>("bearerAuth")
+
+        val localVariableBody = labelSettingsUpdateRequest
+
+        val localVariableQuery = mutableMapOf<String, List<String>>()
+        val localVariableHeaders = mutableMapOf<String, String>()
+
+        val localVariableConfig = RequestConfig<kotlin.Any?>(
+            RequestMethod.PUT,
+            "/api/public/v1/orders/label-settings",
+            query = localVariableQuery,
+            headers = localVariableHeaders,
+            requiresAuthentication = true,
+        )
+
+        return jsonRequest(
+            localVariableConfig,
+            localVariableBody,
+            localVariableAuthNames
+        ).wrap()
+    }
+
 
 
 }

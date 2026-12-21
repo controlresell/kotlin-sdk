@@ -32,19 +32,25 @@ import kotlinx.serialization.encoding.*
 /**
  * 
  *
+ * @param id 
  * @param price 
  * @param originalPrice 
  * @param status 
+ * @param transactionId 
  */
 @Serializable
 
 data class Offer (
 
+    @SerialName(value = "id") @Required val id: kotlin.String,
+
     @SerialName(value = "price") @Required val price: Money,
 
     @SerialName(value = "originalPrice") @Required val originalPrice: Money,
 
-    @SerialName(value = "status") @Required val status: kotlin.String
+    @SerialName(value = "status") @Required val status: kotlin.String,
+
+    @SerialName(value = "transactionId") val transactionId: kotlin.String? = null
 
 ) {
 
