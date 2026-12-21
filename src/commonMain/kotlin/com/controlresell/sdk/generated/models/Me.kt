@@ -34,6 +34,7 @@ import kotlinx.serialization.encoding.*
  * @param id 
  * @param username 
  * @param currency 
+ * @param language 
  */
 @Serializable
 
@@ -43,7 +44,9 @@ data class Me (
 
     @SerialName(value = "username") @Required val username: kotlin.String,
 
-    @SerialName(value = "currency") val currency: kotlin.String? = null
+    @SerialName(value = "currency") val currency: kotlin.String? = null,
+
+    @SerialName(value = "language") val language: kotlin.String? = null
 
 ) {
 

@@ -4,10 +4,10 @@ Kotlin Multiplatform client for the [ControlResell](https://controlresell.com) p
 
 ## Install
 
-From the 1.0.0 release, on Maven Central:
+From the 1.1.0 release, on Maven Central:
 
 ```kotlin
-implementation("com.controlresell:kotlin-sdk:1.0.0")
+implementation("com.controlresell:kotlin-sdk:1.1.0")
 ```
 
 
@@ -30,6 +30,10 @@ client.items.createItem(Uuid.random().toString(), ItemCreateRequest(name = "Jack
 client.conversations.sendMessage("CONVERSATION_ID", Uuid.random().toString(), SendMessageRequest(text = "Hello!"))
 // publishItem, dropItemPrice and republishItem take an optional scheduledAt (an Instant, at most 30 days ahead): PublishRequest(accountIds = ..., scheduledAt = Instant.parse("2026-11-02T10:00:00Z")); without it they run now.
 // republishItem takes a RepublishRequest(): empty, it republishes on every account the item is listed on.
+
+// Also: client.me (subscription, goals, updateMe), client.activity / listAllActivity, client.notifications, client.savedFilters / listAllSavedFilters,
+// client.aiPhotos / listAllAiPhotos, client.files.importFile (a photo read from a web address), and on client.items the analysis, price estimation,
+// purchase prices, listings and cancel routes; client.accounts (unlock, restriction, closet promotion), client.conversations (offers, AI, shipping extension), client.orders (label settings, invoice).
 
 // Webhooks (webhooks:read / webhooks:write): client.webhooks lists, reads, creates, updates and deletes an endpoint, reads
 // or rotates its secret, tests it, lists and retries its deliveries, recovers the failed ones, lists the event types.

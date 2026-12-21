@@ -23,16 +23,33 @@
 
 package com.controlresell.sdk.generated.apis
 
+import com.controlresell.sdk.generated.models.AiAnalysisSettings
+import com.controlresell.sdk.generated.models.AiAnalysisSettingsUpdateRequest
+import com.controlresell.sdk.generated.models.CancelActionRequest
+import com.controlresell.sdk.generated.models.CanceledAction
 import com.controlresell.sdk.generated.models.ErrorResponse
 import com.controlresell.sdk.generated.models.Item
+import com.controlresell.sdk.generated.models.ItemAnalysis
+import com.controlresell.sdk.generated.models.ItemAnalysisRequest
 import com.controlresell.sdk.generated.models.ItemCreateRequest
+import com.controlresell.sdk.generated.models.ItemFromPhotosRequest
+import com.controlresell.sdk.generated.models.ItemHistoryPage
 import com.controlresell.sdk.generated.models.ItemPage
+import com.controlresell.sdk.generated.models.ItemPriceEstimation
+import com.controlresell.sdk.generated.models.ItemPriceSimulationRequest
 import com.controlresell.sdk.generated.models.ItemUpdateRequest
 import com.controlresell.sdk.generated.models.ListingPage
+import com.controlresell.sdk.generated.models.PlatformListing
+import com.controlresell.sdk.generated.models.PlatformListingUpdateRequest
 import com.controlresell.sdk.generated.models.PriceDropRequest
 import com.controlresell.sdk.generated.models.PublishRequest
+import com.controlresell.sdk.generated.models.PurchasePriceApplication
+import com.controlresell.sdk.generated.models.PurchasePriceApplicationRequest
+import com.controlresell.sdk.generated.models.PurchasePriceSimulation
+import com.controlresell.sdk.generated.models.PurchasePriceSimulationRequest
 import com.controlresell.sdk.generated.models.RepublishRequest
 import com.controlresell.sdk.generated.models.ScheduledAction
+import com.controlresell.sdk.generated.models.UpdateListingsRequest
 
 import com.controlresell.sdk.generated.infrastructure.*
 import io.ktor.client.HttpClient
@@ -62,6 +79,113 @@ open class ItemsApi : ApiClient {
         baseUrl: String,
         httpClient: HttpClient
     ): super(baseUrl = baseUrl, httpClient = httpClient)
+
+    /**
+     * Fill in an item with the AI analysis
+     * Starts the AI analysis of one of the seller&#39;s items from its photos: the answer is &#x60;PENDING&#x60;, read &#x60;GET /items/{id}/analysis&#x60; again until &#x60;COMPLETED&#x60; (the item is filled in) or &#x60;FAILED&#x60;. While one runs, another is refused (&#x60;item_analysis_in_progress&#x60;). The item needs its photos first. The item is written in the body&#39;s &#x60;language&#x60; (one of the app&#39;s: de, en, es, fr, it, nl, pl, pt; any other is a 400 &#x60;item_analysis_language_invalid&#x60;), else in the language the seller picked in the app. A seller who picked none and a body without &#x60;language&#x60; are refused before anything is started or counted (422 &#x60;item_analysis_language_required&#x60;): ask the seller which language, then send it as &#x60;language&#x60;, with a new &#x60;Idempotency-Key&#x60;. &#x60;Accept-Language&#x60; is not read here. The AI analysis fills in an item from its photos (title, description, brand, category, size, colors, condition…), as the app&#39;s analysis does, following the seller&#39;s AI analysis settings (&#x60;GET /items/ai-analysis-settings&#x60;). It runs in the background and counts as one of the plan&#39;s AI listings (&#x60;AI_LISTINGS&#x60;), as in the app. No style is applied unless &#x60;autoStyle&#x60; is true, which lets the analysis choose one of the seller&#39;s styles (« Choix automatique »); the seller&#39;s default style is not applied. Requires &#x60;items:write&#x60; and an &#x60;Idempotency-Key&#x60;.
+     * @param id The item&#39;s identifier.
+     * @param idempotencyKey 1 to 255 characters, unique per write: a retry with the same key and the same request answers the first response again (&#x60;Idempotent-Replayed: true&#x60;), without running the write twice.
+     * @param itemAnalysisRequest  (optional)
+     * @return ItemAnalysis
+     */
+    @Suppress("UNCHECKED_CAST")
+    open suspend fun analyzeItem(id: kotlin.Long, idempotencyKey: kotlin.String, itemAnalysisRequest: ItemAnalysisRequest? = null): HttpResponse<ItemAnalysis> {
+
+        val localVariableAuthNames = listOf<String>("bearerAuth")
+
+        val localVariableBody = itemAnalysisRequest
+
+        val localVariableQuery = mutableMapOf<String, List<String>>()
+        val localVariableHeaders = mutableMapOf<String, String>()
+        idempotencyKey?.apply { localVariableHeaders["Idempotency-Key"] = this.toString() }
+
+        val localVariableConfig = RequestConfig<kotlin.Any?>(
+            RequestMethod.POST,
+            "/api/public/v1/items/{id}/analysis".replace("{" + "id" + "}", "$id"),
+            query = localVariableQuery,
+            headers = localVariableHeaders,
+            requiresAuthentication = true,
+        )
+
+        return jsonRequest(
+            localVariableConfig,
+            localVariableBody,
+            localVariableAuthNames
+        ).wrap()
+    }
+
+
+
+    /**
+     * Apply a purchase-price grid, on chosen items or the next batch
+     * Writes a grid&#39;s prices and reads the items back: either &#x60;itemIds&#x60; (1 to 50 chosen items, a test: each one with its price before and after, or why it was skipped) or the next batch of &#x60;batchSize&#x60; items (1 to 500, default 200, the items to set taken by id). &#x60;remaining&#x60; says how many are left: send the same grid again until it is 0. Since only empty prices are written, a run stopped halfway resumes exactly where it stopped and never writes an item twice. &#x60;errors&#x60; lists the items written but not read back with their rule&#39;s price. The rules are checked in order and the first that matches an item wins: a rule matches when the item&#39;s name holds at least one term of every group of &#x60;allOf&#x60; and no term of &#x60;noneOf&#x60;; a term matches at the start of a word, case and accents ignored, punctuation read as a space (&#x60;short&#x60; matches « Shorts », &#x60;north face&#x60; matches « North-Face », &#x60;sport&#x60; does not match « transport »). A grid only ever writes the purchase price, only where it is empty, on every item of the stock (sold ones included, purchases excluded); nothing is sent to a marketplace. Prices are in the seller&#39;s currency (another one is &#x60;422 currency_mismatch&#x60;). At most 100 rules, 50 groups per rule and 50 terms per group or exclusion list, 100 characters per term. Requires &#x60;items:write&#x60; and an &#x60;Idempotency-Key&#x60;.
+     * @param idempotencyKey 1 to 255 characters, unique per write: a retry with the same key and the same request answers the first response again (&#x60;Idempotent-Replayed: true&#x60;), without running the write twice.
+     * @param purchasePriceApplicationRequest 
+     * @return PurchasePriceApplication
+     */
+    @Suppress("UNCHECKED_CAST")
+    open suspend fun applyPurchasePrices(idempotencyKey: kotlin.String, purchasePriceApplicationRequest: PurchasePriceApplicationRequest): HttpResponse<PurchasePriceApplication> {
+
+        val localVariableAuthNames = listOf<String>("bearerAuth")
+
+        val localVariableBody = purchasePriceApplicationRequest
+
+        val localVariableQuery = mutableMapOf<String, List<String>>()
+        val localVariableHeaders = mutableMapOf<String, String>()
+        idempotencyKey?.apply { localVariableHeaders["Idempotency-Key"] = this.toString() }
+
+        val localVariableConfig = RequestConfig<kotlin.Any?>(
+            RequestMethod.POST,
+            "/api/public/v1/items/purchase-prices/apply",
+            query = localVariableQuery,
+            headers = localVariableHeaders,
+            requiresAuthentication = true,
+        )
+
+        return jsonRequest(
+            localVariableConfig,
+            localVariableBody,
+            localVariableAuthNames
+        ).wrap()
+    }
+
+
+
+    /**
+     * Cancel an action still pending on an item
+     * Cancels the steps of one action still pending on the given accounts for one item of the seller&#39;s stock, as the seller&#39;s « Annuler » in the app and the MCP tool &#x60;cancel_item_action&#x60; do: a scheduled publication (&#x60;PUBLISH&#x60;), republication (&#x60;REPUBLISH&#x60;), price drop or other change of the listings (&#x60;UPDATE&#x60;), or listing deletion (&#x60;DELETE&#x60;); &#x60;action&#x60; is one of PUBLISH, REPUBLISH, UPDATE, DELETE. A step that already has its result is not canceled. The answer says on which accounts steps were canceled and how many; nothing pending is not an error (&#x60;canceled: 0&#x60;). An account since removed from ControlResell may be named. Requires &#x60;items:write&#x60; and an &#x60;Idempotency-Key&#x60;.
+     * @param id The item&#39;s identifier, a number.
+     * @param idempotencyKey 1 to 255 characters, unique per write: a retry with the same key and the same request answers the first response again (&#x60;Idempotent-Replayed: true&#x60;), without running the write twice.
+     * @param cancelActionRequest 
+     * @return CanceledAction
+     */
+    @Suppress("UNCHECKED_CAST")
+    open suspend fun cancelItemAction(id: kotlin.Long, idempotencyKey: kotlin.String, cancelActionRequest: CancelActionRequest): HttpResponse<CanceledAction> {
+
+        val localVariableAuthNames = listOf<String>("bearerAuth")
+
+        val localVariableBody = cancelActionRequest
+
+        val localVariableQuery = mutableMapOf<String, List<String>>()
+        val localVariableHeaders = mutableMapOf<String, String>()
+        idempotencyKey?.apply { localVariableHeaders["Idempotency-Key"] = this.toString() }
+
+        val localVariableConfig = RequestConfig<kotlin.Any?>(
+            RequestMethod.POST,
+            "/api/public/v1/items/{id}/cancel".replace("{" + "id" + "}", "$id"),
+            query = localVariableQuery,
+            headers = localVariableHeaders,
+            requiresAuthentication = true,
+        )
+
+        return jsonRequest(
+            localVariableConfig,
+            localVariableBody,
+            localVariableAuthNames
+        ).wrap()
+    }
+
+
 
     /**
      * Create an item in the seller&#39;s stock
@@ -99,8 +223,43 @@ open class ItemsApi : ApiClient {
 
 
     /**
+     * Create an item from its photos, filled in by the AI analysis
+     * Creates a new item in the seller&#39;s stock with these photos and starts its AI analysis, as the app&#39;s creation screen does: the answer is &#x60;PENDING&#x60; with the new item&#39;s &#x60;itemId&#x60;; read &#x60;GET /items/{id}/analysis&#x60; again until &#x60;COMPLETED&#x60; (the item is filled in) or &#x60;FAILED&#x60;. &#x60;photoIds&#x60; are files of the seller&#39;s library, in their order (&#x60;POST /files&#x60;, &#x60;POST /files/import&#x60;); one sent twice counts once. Nothing is created on a refusal. The item is written in the body&#39;s &#x60;language&#x60; (one of the app&#39;s: de, en, es, fr, it, nl, pl, pt; any other is a 400 &#x60;item_analysis_language_invalid&#x60;), else in the language the seller picked in the app. A seller who picked none and a body without &#x60;language&#x60; are refused before anything is started or counted (422 &#x60;item_analysis_language_required&#x60;): ask the seller which language, then send it as &#x60;language&#x60;, with a new &#x60;Idempotency-Key&#x60;. &#x60;Accept-Language&#x60; is not read here. The AI analysis fills in an item from its photos (title, description, brand, category, size, colors, condition…), as the app&#39;s analysis does, following the seller&#39;s AI analysis settings (&#x60;GET /items/ai-analysis-settings&#x60;). It runs in the background and counts as one of the plan&#39;s AI listings (&#x60;AI_LISTINGS&#x60;), as in the app. No style is applied unless &#x60;autoStyle&#x60; is true, which lets the analysis choose one of the seller&#39;s styles (« Choix automatique »); the seller&#39;s default style is not applied. Requires &#x60;items:write&#x60; and an &#x60;Idempotency-Key&#x60;.
+     * @param idempotencyKey 1 to 255 characters, unique per write: a retry with the same key and the same request answers the first response again (&#x60;Idempotent-Replayed: true&#x60;), without running the write twice.
+     * @param itemFromPhotosRequest 
+     * @return ItemAnalysis
+     */
+    @Suppress("UNCHECKED_CAST")
+    open suspend fun createItemFromPhotos(idempotencyKey: kotlin.String, itemFromPhotosRequest: ItemFromPhotosRequest): HttpResponse<ItemAnalysis> {
+
+        val localVariableAuthNames = listOf<String>("bearerAuth")
+
+        val localVariableBody = itemFromPhotosRequest
+
+        val localVariableQuery = mutableMapOf<String, List<String>>()
+        val localVariableHeaders = mutableMapOf<String, String>()
+        idempotencyKey?.apply { localVariableHeaders["Idempotency-Key"] = this.toString() }
+
+        val localVariableConfig = RequestConfig<kotlin.Any?>(
+            RequestMethod.POST,
+            "/api/public/v1/items/analysis",
+            query = localVariableQuery,
+            headers = localVariableHeaders,
+            requiresAuthentication = true,
+        )
+
+        return jsonRequest(
+            localVariableConfig,
+            localVariableBody,
+            localVariableAuthNames
+        ).wrap()
+    }
+
+
+
+    /**
      * Delete an item from the seller&#39;s stock
-     * Deletes one item of the seller&#39;s stock, with its photos links, labels and history. An item still online on a marketplace is refused (&#x60;409 item_still_listed&#x60;): its listings would stay online without ControlResell. Requires &#x60;items:write&#x60;.
+     * Deletes one item of the seller&#39;s stock, with its photos links, labels and history. An item still online on a marketplace is refused (&#x60;409 item_still_listed&#x60;): its listings would stay online without ControlResell; delete them first with &#x60;DELETE /items/{id}/listings/{listingId}&#x60;. Requires &#x60;items:write&#x60;.
      * @param id The item&#39;s identifier, a number.
      * @return void
      */
@@ -117,6 +276,40 @@ open class ItemsApi : ApiClient {
         val localVariableConfig = RequestConfig<kotlin.Any?>(
             RequestMethod.DELETE,
             "/api/public/v1/items/{id}".replace("{" + "id" + "}", "$id"),
+            query = localVariableQuery,
+            headers = localVariableHeaders,
+            requiresAuthentication = true,
+        )
+
+        return request(
+            localVariableConfig,
+            localVariableBody,
+            localVariableAuthNames
+        ).wrap()
+    }
+
+
+    /**
+     * Delete one listing of an item from its marketplace
+     * Takes one listing of an item of the seller&#39;s stock off its marketplace, the item kept in ControlResell, exactly as the app&#39;s \&quot;Delete from platforms only\&quot; and the MCP tool &#x60;delete_item_listing&#x60; do. The listing is an id of &#x60;GET /items/{id}/listings&#x60;, the one &#x60;item.sold&#x60; names as &#x60;listingId&#x60; for the listing sold. Only an &#x60;ONLINE&#x60; listing is deleted (&#x60;409 listing_not_online&#x60; otherwise, with its &#x60;status&#x60;); an account that cannot act now (disconnected, locked, paused, without subscription) is refused (&#x60;422 listing_delete_refused&#x60;, &#x60;params.temporary&#x60; is &#x60;true&#x60; when it lifts alone). Once the delete is sent, the item&#39;s scheduled publication, republication and update on that account are cancelled. The delete runs on the account&#39;s browser: read its result on &#x60;GET /items/{id}/listings&#x60; (status &#x60;DELETED&#x60;). While it runs, a new call is &#x60;409 listing_delete_in_progress&#x60;; once done, &#x60;409 listing_not_online&#x60; with &#x60;status&#x60; &#x60;DELETED&#x60;. No &#x60;Idempotency-Key&#x60; is needed. Requires &#x60;items:write&#x60;; costs 5 units of the rate limit.
+     * @param id The item&#39;s identifier, a number.
+     * @param listingId The listing&#39;s identifier, a UUID: an &#x60;id&#x60; of &#x60;GET /items/{id}/listings&#x60;.
+     * @return ScheduledAction
+     */
+    @Suppress("UNCHECKED_CAST")
+    open suspend fun deleteItemListing(id: kotlin.Long, listingId: kotlin.String): HttpResponse<ScheduledAction> {
+
+        val localVariableAuthNames = listOf<String>("bearerAuth")
+
+        val localVariableBody = 
+            io.ktor.client.utils.EmptyContent
+
+        val localVariableQuery = mutableMapOf<String, List<String>>()
+        val localVariableHeaders = mutableMapOf<String, String>()
+
+        val localVariableConfig = RequestConfig<kotlin.Any?>(
+            RequestMethod.DELETE,
+            "/api/public/v1/items/{id}/listings/{listingId}".replace("{" + "id" + "}", "$id").replace("{" + "listingId" + "}", "$listingId"),
             query = localVariableQuery,
             headers = localVariableHeaders,
             requiresAuthentication = true,
@@ -167,6 +360,38 @@ open class ItemsApi : ApiClient {
 
 
     /**
+     * Read the seller&#39;s AI analysis settings
+     * The seller&#39;s AI analysis settings, as « Analyse IA » shows them in the app. &#x60;instructions&#x60; is the seller&#39;s own instructions to the AI that fills in an item from its photos. &#x60;examplesSource&#x60; is where it takes its examples of titles and descriptions from: &#x60;ITEMS&#x60;, the seller&#39;s own recent items (the default), or &#x60;TEXT&#x60;, &#x60;titleExamples&#x60; and &#x60;descriptionExamples&#x60;. &#x60;leboncoinShortDescription&#x60; sends a short description, written by the AI, to Leboncoin when the item&#39;s Leboncoin tab has none of the seller&#39;s. A setting: it analyses nothing and spends no AI credit. Open to every API key, whatever its scopes.
+     * @return AiAnalysisSettings
+     */
+    @Suppress("UNCHECKED_CAST")
+    open suspend fun getAiAnalysisSettings(): HttpResponse<AiAnalysisSettings> {
+
+        val localVariableAuthNames = listOf<String>("bearerAuth")
+
+        val localVariableBody = 
+            io.ktor.client.utils.EmptyContent
+
+        val localVariableQuery = mutableMapOf<String, List<String>>()
+        val localVariableHeaders = mutableMapOf<String, String>()
+
+        val localVariableConfig = RequestConfig<kotlin.Any?>(
+            RequestMethod.GET,
+            "/api/public/v1/items/ai-analysis-settings",
+            query = localVariableQuery,
+            headers = localVariableHeaders,
+            requiresAuthentication = true,
+        )
+
+        return request(
+            localVariableConfig,
+            localVariableBody,
+            localVariableAuthNames
+        ).wrap()
+    }
+
+
+    /**
      * Read one item
      * One item of the seller&#39;s stock, by its identifier. Requires &#x60;items:read&#x60;.
      * @param id The item&#39;s identifier, a number.
@@ -186,6 +411,109 @@ open class ItemsApi : ApiClient {
         val localVariableConfig = RequestConfig<kotlin.Any?>(
             RequestMethod.GET,
             "/api/public/v1/items/{id}".replace("{" + "id" + "}", "$id"),
+            query = localVariableQuery,
+            headers = localVariableHeaders,
+            requiresAuthentication = true,
+        )
+
+        return request(
+            localVariableConfig,
+            localVariableBody,
+            localVariableAuthNames
+        ).wrap()
+    }
+
+
+    /**
+     * Read where an item&#39;s AI analysis stands
+     * Where the latest AI analysis of one of the seller&#39;s items stands (&#x60;PENDING&#x60;, &#x60;COMPLETED&#x60;, &#x60;FAILED&#x60;, or &#x60;NONE&#x60; when it was never analysed), with the item as it is now. The AI analysis fills in an item from its photos (title, description, brand, category, size, colors, condition…), as the app&#39;s analysis does, following the seller&#39;s AI analysis settings (&#x60;GET /items/ai-analysis-settings&#x60;). It runs in the background and counts as one of the plan&#39;s AI listings (&#x60;AI_LISTINGS&#x60;), as in the app. No style is applied unless &#x60;autoStyle&#x60; is true, which lets the analysis choose one of the seller&#39;s styles (« Choix automatique »); the seller&#39;s default style is not applied. Requires &#x60;items:read&#x60;.
+     * @param id The item&#39;s identifier.
+     * @return ItemAnalysis
+     */
+    @Suppress("UNCHECKED_CAST")
+    open suspend fun getItemAnalysis(id: kotlin.Long): HttpResponse<ItemAnalysis> {
+
+        val localVariableAuthNames = listOf<String>("bearerAuth")
+
+        val localVariableBody = 
+            io.ktor.client.utils.EmptyContent
+
+        val localVariableQuery = mutableMapOf<String, List<String>>()
+        val localVariableHeaders = mutableMapOf<String, String>()
+
+        val localVariableConfig = RequestConfig<kotlin.Any?>(
+            RequestMethod.GET,
+            "/api/public/v1/items/{id}/analysis".replace("{" + "id" + "}", "$id"),
+            query = localVariableQuery,
+            headers = localVariableHeaders,
+            requiresAuthentication = true,
+        )
+
+        return request(
+            localVariableConfig,
+            localVariableBody,
+            localVariableAuthNames
+        ).wrap()
+    }
+
+
+    /**
+     * The suggested price of an item
+     * The figures the app shows under the listing price when the seller creates or edits the item: the suggested listing price, what the seller will probably get after negotiation (to show after the listing price, never alone), the chance of selling within 30 days and the delay at that price and at other prices, and the prices of comparable sales. These are predictions, not promises. &#x60;estimation&#x60; is &#x60;null&#x60; when there is nothing to suggest for this item right now: not an error, the seller keeps their own price. Reading it changes nothing on the item. Requires &#x60;items:read&#x60;.
+     * @param id The item&#39;s identifier, a number.
+     * @return ItemPriceEstimation
+     */
+    @Suppress("UNCHECKED_CAST")
+    open suspend fun getItemPriceEstimation(id: kotlin.Long): HttpResponse<ItemPriceEstimation> {
+
+        val localVariableAuthNames = listOf<String>("bearerAuth")
+
+        val localVariableBody = 
+            io.ktor.client.utils.EmptyContent
+
+        val localVariableQuery = mutableMapOf<String, List<String>>()
+        val localVariableHeaders = mutableMapOf<String, String>()
+
+        val localVariableConfig = RequestConfig<kotlin.Any?>(
+            RequestMethod.GET,
+            "/api/public/v1/items/{id}/price-estimation".replace("{" + "id" + "}", "$id"),
+            query = localVariableQuery,
+            headers = localVariableHeaders,
+            requiresAuthentication = true,
+        )
+
+        return request(
+            localVariableConfig,
+            localVariableBody,
+            localVariableAuthNames
+        ).wrap()
+    }
+
+
+    /**
+     * What happened to an item
+     * The item&#39;s history, the most recent first, one page at a time: each publication, republication, update, price change and deletion planned, done, failed or canceled on the seller&#39;s accounts, with why a failed one failed. Requires &#x60;items:read&#x60;; the sale&#39;s lines (paid, sent, delivered…) also need &#x60;orders:read&#x60;, and are left out without it.
+     * @param id The item&#39;s identifier, a number.
+     * @param limit Page size, 1 to 100 (50 by default). (optional, default to 50)
+     * @param cursor The &#x60;nextCursor&#x60; of the previous page. (optional)
+     * @return ItemHistoryPage
+     */
+    @Suppress("UNCHECKED_CAST")
+    open suspend fun listItemHistory(id: kotlin.Long, limit: kotlin.Int? = 50, cursor: kotlin.String? = null): HttpResponse<ItemHistoryPage> {
+
+        val localVariableAuthNames = listOf<String>("bearerAuth")
+
+        val localVariableBody = 
+            io.ktor.client.utils.EmptyContent
+
+        val localVariableQuery = mutableMapOf<String, List<String>>()
+        limit?.apply { localVariableQuery["limit"] = listOf("$limit") }
+        cursor?.apply { localVariableQuery["cursor"] = listOf("$cursor") }
+        val localVariableHeaders = mutableMapOf<String, String>()
+
+        val localVariableConfig = RequestConfig<kotlin.Any?>(
+            RequestMethod.GET,
+            "/api/public/v1/items/{id}/history".replace("{" + "id" + "}", "$id"),
             query = localVariableQuery,
             headers = localVariableHeaders,
             requiresAuthentication = true,
@@ -310,7 +638,7 @@ open class ItemsApi : ApiClient {
 
     /**
      * Republish an item on the seller&#39;s accounts
-     * Schedules the republication of one item of the seller&#39;s stock, now or at &#x60;scheduledAt&#x60; (at most 30 days ahead), exactly as the app and the MCP tool &#x60;republish_items&#x60; do: ControlResell deletes the listing and publishes it again from the item it holds, with the same safeguards (republication pace, publication guards). eBay, Shopify and Etsy do not republish: their accounts are refused (&#x60;republish_not_supported&#x60;). Without &#x60;accountIds&#x60;, every account the item is listed on. The republication runs on the account&#39;s browser: read its result on &#x60;GET /items/{id}/listings&#x60;.  This API never relays a marketplace&#39;s own API (Vinted, eBay…): every write runs a ControlResell use case on an item of the seller&#39;s stock. To cross-list an item on another account or marketplace (\&quot;list it on eBay\&quot;), call &#x60;POST /items/{id}/publish&#x60; with that account. Requires &#x60;items:write&#x60; and an &#x60;Idempotency-Key&#x60;; costs 5 units of the rate limit.
+     * Schedules the republication of one item of the seller&#39;s stock, now or at &#x60;scheduledAt&#x60; (at most 30 days ahead), exactly as the app and the MCP tool &#x60;republish_items&#x60; do: ControlResell deletes the listing and publishes it again from the item it holds, with the same safeguards (republication pace, publication guards). &#x60;targetPrice&#x60; republishes at that exact price (an amount in the accounts&#39; currency, from 1 to 30000, higher or lower than the current one; it replaces &#x60;priceDrop&#x60; and &#x60;priceVariation&#x60;): another currency is refused &#x60;currency_mismatch&#x60; and a price out of bounds &#x60;items_target_price_invalid&#x60;, before anything is scheduled. Accounts on eBay, Etsy, Shopify and Vestiaire Collective are never republished: they are refused (&#x60;republish_not_supported&#x60;). Without &#x60;accountIds&#x60;, every account the item is listed on. The republication runs on the account&#39;s browser: read its result on &#x60;GET /items/{id}/listings&#x60;.  This API never relays a marketplace&#39;s own API (Vinted, eBay…): every write runs a ControlResell use case on an item of the seller&#39;s stock. To cross-list an item on another account or marketplace (\&quot;list it on eBay\&quot;), call &#x60;POST /items/{id}/publish&#x60; with that account. Requires &#x60;items:write&#x60; and an &#x60;Idempotency-Key&#x60;; costs 5 units of the rate limit.
      * @param id The item&#39;s identifier, a number.
      * @param idempotencyKey 1 to 255 characters, unique per write: a retry with the same key and the same request answers the first response again (&#x60;Idempotent-Replayed: true&#x60;), without running the write twice.
      * @param republishRequest  (optional)
@@ -345,8 +673,108 @@ open class ItemsApi : ApiClient {
 
 
     /**
+     * Simulate the suggested price of an item with other values
+     * What the app&#39;s price simulator shows while the seller changes the item&#39;s form: the suggested price of the item if its condition, brand, size, category, colors, photo count, text or prices were those of the body. A JSON merge patch: a field left out keeps the saved value, a field set to &#x60;null&#x60; is cleared (not &#x60;name&#x60;, &#x60;colorIds&#x60; nor &#x60;photoCount&#x60;). Nothing is saved on the item. The answer is the one of &#x60;GET /items/{id}/price-estimation&#x60;: predictions, not promises; &#x60;estimation&#x60; is &#x60;null&#x60; when there is nothing to suggest. Amounts are in the seller&#39;s currency. Requires &#x60;items:read&#x60;; no &#x60;Idempotency-Key&#x60;.
+     * @param id The item&#39;s identifier, a number.
+     * @param itemPriceSimulationRequest 
+     * @return ItemPriceEstimation
+     */
+    @Suppress("UNCHECKED_CAST")
+    open suspend fun simulateItemPriceEstimation(id: kotlin.Long, itemPriceSimulationRequest: ItemPriceSimulationRequest): HttpResponse<ItemPriceEstimation> {
+
+        val localVariableAuthNames = listOf<String>("bearerAuth")
+
+        val localVariableBody = itemPriceSimulationRequest
+
+        val localVariableQuery = mutableMapOf<String, List<String>>()
+        val localVariableHeaders = mutableMapOf<String, String>()
+
+        val localVariableConfig = RequestConfig<kotlin.Any?>(
+            RequestMethod.POST,
+            "/api/public/v1/items/{id}/price-estimation/simulate".replace("{" + "id" + "}", "$id"),
+            query = localVariableQuery,
+            headers = localVariableHeaders,
+            requiresAuthentication = true,
+        )
+
+        return jsonRequest(
+            localVariableConfig,
+            localVariableBody,
+            localVariableAuthNames
+        ).wrap()
+    }
+
+
+
+    /**
+     * Simulate a purchase-price grid on the seller&#39;s stock
+     * Reads the whole stock and says what a grid of rules would write, without writing anything: per rule the items it would set (sold / unsold, 3 examples) and the items it matches whose price is already set; the ambiguous items (matching several rules) and the unmatched ones with an empty price, listed by pages (&#x60;offset&#x60;, &#x60;limit&#x60; up to 100, &#x60;nextOffset&#x60;); the items already priced; the totals. The rules are checked in order and the first that matches an item wins: a rule matches when the item&#39;s name holds at least one term of every group of &#x60;allOf&#x60; and no term of &#x60;noneOf&#x60;; a term matches at the start of a word, case and accents ignored, punctuation read as a space (&#x60;short&#x60; matches « Shorts », &#x60;north face&#x60; matches « North-Face », &#x60;sport&#x60; does not match « transport »). A grid only ever writes the purchase price, only where it is empty, on every item of the stock (sold ones included, purchases excluded); nothing is sent to a marketplace. Prices are in the seller&#39;s currency (another one is &#x60;422 currency_mismatch&#x60;). At most 100 rules, 50 groups per rule and 50 terms per group or exclusion list, 100 characters per term. Requires &#x60;items:read&#x60;; no &#x60;Idempotency-Key&#x60;.
+     * @param purchasePriceSimulationRequest 
+     * @return PurchasePriceSimulation
+     */
+    @Suppress("UNCHECKED_CAST")
+    open suspend fun simulatePurchasePrices(purchasePriceSimulationRequest: PurchasePriceSimulationRequest): HttpResponse<PurchasePriceSimulation> {
+
+        val localVariableAuthNames = listOf<String>("bearerAuth")
+
+        val localVariableBody = purchasePriceSimulationRequest
+
+        val localVariableQuery = mutableMapOf<String, List<String>>()
+        val localVariableHeaders = mutableMapOf<String, String>()
+
+        val localVariableConfig = RequestConfig<kotlin.Any?>(
+            RequestMethod.POST,
+            "/api/public/v1/items/purchase-prices/simulate",
+            query = localVariableQuery,
+            headers = localVariableHeaders,
+            requiresAuthentication = true,
+        )
+
+        return jsonRequest(
+            localVariableConfig,
+            localVariableBody,
+            localVariableAuthNames
+        ).wrap()
+    }
+
+
+
+    /**
+     * Replace the seller&#39;s AI analysis settings
+     * Replaces the seller&#39;s AI analysis settings, as « Analyse IA » saves them in the app and the MCP tool &#x60;set_ai_analysis_preference&#x60; does: send the whole settings, as &#x60;GET&#x60; answers them (&#x60;leboncoinShortDescription&#x60; left out or &#x60;null&#x60; keeps its value). &#x60;instructions&#x60; is the seller&#39;s own instructions to the AI that fills in an item from its photos. &#x60;examplesSource&#x60; is where it takes its examples of titles and descriptions from: &#x60;ITEMS&#x60;, the seller&#39;s own recent items (the default), or &#x60;TEXT&#x60;, &#x60;titleExamples&#x60; and &#x60;descriptionExamples&#x60;. &#x60;leboncoinShortDescription&#x60; sends a short description, written by the AI, to Leboncoin when the item&#39;s Leboncoin tab has none of the seller&#39;s. A setting: it analyses nothing and spends no AI credit. The instructions and the examples are also copied into the seller&#39;s default style, when there is one, as the app does. &#x60;examplesSource&#x60; is one of ITEMS, TEXT; written examples with &#x60;ITEMS&#x60; and instructions longer than 65535 bytes in UTF-8 are refused (&#x60;400 bad_request&#x60;), nothing written. Requires &#x60;items:write&#x60;.
+     * @param aiAnalysisSettingsUpdateRequest 
+     * @return AiAnalysisSettings
+     */
+    @Suppress("UNCHECKED_CAST")
+    open suspend fun updateAiAnalysisSettings(aiAnalysisSettingsUpdateRequest: AiAnalysisSettingsUpdateRequest): HttpResponse<AiAnalysisSettings> {
+
+        val localVariableAuthNames = listOf<String>("bearerAuth")
+
+        val localVariableBody = aiAnalysisSettingsUpdateRequest
+
+        val localVariableQuery = mutableMapOf<String, List<String>>()
+        val localVariableHeaders = mutableMapOf<String, String>()
+
+        val localVariableConfig = RequestConfig<kotlin.Any?>(
+            RequestMethod.PUT,
+            "/api/public/v1/items/ai-analysis-settings",
+            query = localVariableQuery,
+            headers = localVariableHeaders,
+            requiresAuthentication = true,
+        )
+
+        return jsonRequest(
+            localVariableConfig,
+            localVariableBody,
+            localVariableAuthNames
+        ).wrap()
+    }
+
+
+
+    /**
      * Change an item of the seller&#39;s stock
-     * Changes one item of the seller&#39;s stock with a JSON merge patch: a field left out keeps its value, a field set to &#x60;null&#x60; is cleared (not &#x60;name&#x60;, &#x60;sold&#x60;, nor a list: send &#x60;[]&#x60; to empty a list), a list replaces the whole list. It changes the item in ControlResell only, not its listings on the marketplaces. The amounts are &#x60;{amount, currency}&#x60; in the item&#39;s currency (EUR for a new item; another currency is refused with &#x60;422 currency_mismatch&#x60;). &#x60;photoIds&#x60; are files already in the seller&#39;s library (&#x60;POST /files&#x60;): another seller&#39;s, an unknown one, or one whose bytes were never sent is &#x60;404 photo_not_found&#x60;. A label the seller does not have yet is created. The fields a marketplace asks for are written with the item: &#x60;packageSizeId&#x60;, &#x60;materialIds&#x60;, &#x60;measurementLength&#x60; and &#x60;measurementWidth&#x60; (centimeters), &#x60;enumValues&#x60; (the category&#39;s enumerated fields, &#x60;{enumKey, enumValue}&#x60;, one entry per picked value), &#x60;attributes&#x60; (its free-text fields, &#x60;{fieldKey, value}&#x60;, one per key) and &#x60;customFields&#x60; (the seller&#39;s own fields, &#x60;{fieldId, value}&#x60;); each list replaces the item&#39;s whole list. A place (&#x60;purchasePlaceId&#x60;, &#x60;sellingPlaceId&#x60;) or a custom field of another seller, or an unknown one, is &#x60;404 place_not_found&#x60; or &#x60;404 field_not_found&#x60;. &#x60;categoryId&#x60;, &#x60;sizeId&#x60; and &#x60;state&#x60; are ids from 1 (&#x60;0&#x60; is a 400, &#x60;null&#x60; clears them). Keys and enumerated values are trimmed and counted in characters (UTF-16 units), 1 to 100 for a key and 1 to 255 for a value; two entries that differ only by case or accents (as the database compares them) are a 400. At most 100 entries per list, and 65,535 bytes (UTF-8) per free-text value. Read back, &#x60;enumValues&#x60;, &#x60;attributes&#x60; and &#x60;customFields&#x60; are sorted by key (then value, or field id), as plain strings (upper case before lower case). Requires &#x60;items:write&#x60;.
+     * Changes one item of the seller&#39;s stock with a JSON merge patch: a field left out keeps its value, a field set to &#x60;null&#x60; is cleared (not &#x60;name&#x60;, &#x60;sold&#x60;, nor a list: send &#x60;[]&#x60; to empty a list), a list replaces the whole list. A change of what a listing shows reaches the item&#39;s listings online about a minute later, as a save in the app: the whole listing on Vinted, the title, the description and the price on eBay, and on Leboncoin a change of the title, the description or the price only; &#x60;POST /items/{id}/update-listings&#x60; sends the item to them again. The amounts are &#x60;{amount, currency}&#x60; in the item&#39;s currency (EUR for a new item; another currency is refused with &#x60;422 currency_mismatch&#x60;). &#x60;photoIds&#x60; are files already in the seller&#39;s library (&#x60;POST /files&#x60;): another seller&#39;s, an unknown one, or one whose bytes were never sent is &#x60;404 photo_not_found&#x60;. A label the seller does not have yet is created. The fields a marketplace asks for are written with the item: &#x60;packageSizeId&#x60;, &#x60;materialIds&#x60;, &#x60;measurementLength&#x60; and &#x60;measurementWidth&#x60; (centimeters), &#x60;enumValues&#x60; (the category&#39;s enumerated fields, &#x60;{enumKey, enumValue}&#x60;, one entry per picked value), &#x60;attributes&#x60; (its free-text fields, &#x60;{fieldKey, value}&#x60;, one per key) and &#x60;customFields&#x60; (the seller&#39;s own fields, &#x60;{fieldId, value}&#x60;); each list replaces the item&#39;s whole list. A place (&#x60;purchasePlaceId&#x60;, &#x60;sellingPlaceId&#x60;) or a custom field of another seller, or an unknown one, is &#x60;404 place_not_found&#x60; or &#x60;404 field_not_found&#x60;. &#x60;categoryId&#x60;, &#x60;sizeId&#x60; and &#x60;state&#x60; are ids from 1 (&#x60;0&#x60; is a 400, &#x60;null&#x60; clears them). Keys and enumerated values are trimmed and counted in characters (UTF-16 units), 1 to 100 for a key and 1 to 255 for a value; two entries that differ only by case or accents (as the database compares them) are a 400. At most 100 entries per list, and 65,535 bytes (UTF-8) per free-text value. Read back, &#x60;enumValues&#x60;, &#x60;attributes&#x60; and &#x60;customFields&#x60; are sorted by key (then value, or field id), as plain strings (upper case before lower case). Requires &#x60;items:write&#x60;.
      * @param id The item&#39;s identifier, a number.
      * @param itemUpdateRequest 
      * @return Item
@@ -364,6 +792,77 @@ open class ItemsApi : ApiClient {
         val localVariableConfig = RequestConfig<kotlin.Any?>(
             RequestMethod.PATCH,
             "/api/public/v1/items/{id}".replace("{" + "id" + "}", "$id"),
+            query = localVariableQuery,
+            headers = localVariableHeaders,
+            requiresAuthentication = true,
+        )
+
+        return jsonRequest(
+            localVariableConfig,
+            localVariableBody,
+            localVariableAuthNames
+        ).wrap()
+    }
+
+
+
+    /**
+     * Send an item to its listings online
+     * Schedules the update of the item&#39;s listings online with the item as ControlResell holds it, now or at &#x60;scheduledAt&#x60; (at most 30 days ahead), as the update the app schedules when the seller saves the item: the listings are edited, not republished. Vinted gets the whole listing (photos only when they changed since it went online); eBay gets the title, the description and the price; Leboncoin the title and the description with &#x60;includeText&#x60; only, the price with &#x60;includePrice&#x60; only. Changing an item (&#x60;PATCH /items/{id}&#x60;) already sends it to its listings online about a minute later; call this route to send it again (an update that failed, a listing edited on the marketplace, a change made by an AI analysis). A change that reaches the listing before &#x60;scheduledAt&#x60; sends the item a minute after it instead, with these options, and the receipt&#39;s update is replaced. &#x60;includeText&#x60; sends the item&#39;s text even over a text a republication rewrote on Vinted; &#x60;includePrice&#x60; sends the seller&#39;s price, otherwise the listing keeps its price online. Without &#x60;accountIds&#x60;, every account the item is online on. Refused per account (&#x60;update_listings_refused&#x60;, &#x60;params.refusedAccountIds&#x60; and &#x60;params.scheduledAccountIds&#x60;): no listing online there (&#x60;item_not_online&#x60;), Vestiaire Collective, Etsy, Shopify and SumUp, which ControlResell does not edit (&#x60;update_not_supported&#x60;), Leboncoin without &#x60;includeText&#x60; nor &#x60;includePrice&#x60; (&#x60;nothing_to_update&#x60;), an action already scheduled or an account that cannot act now. Online nowhere: &#x60;item_not_listed&#x60;. The update runs on the account&#39;s browser: read its result on &#x60;GET /items/{id}/listings&#x60; and &#x60;GET /items/{id}/history&#x60;. Requires &#x60;items:write&#x60; and an &#x60;Idempotency-Key&#x60;.
+     * @param id The item&#39;s identifier, a number.
+     * @param idempotencyKey 1 to 255 characters, unique per write: a retry with the same key and the same request answers the first response again (&#x60;Idempotent-Replayed: true&#x60;), without running the write twice.
+     * @param updateListingsRequest  (optional)
+     * @return ScheduledAction
+     */
+    @Suppress("UNCHECKED_CAST")
+    open suspend fun updateItemListings(id: kotlin.Long, idempotencyKey: kotlin.String, updateListingsRequest: UpdateListingsRequest? = null): HttpResponse<ScheduledAction> {
+
+        val localVariableAuthNames = listOf<String>("bearerAuth")
+
+        val localVariableBody = updateListingsRequest
+
+        val localVariableQuery = mutableMapOf<String, List<String>>()
+        val localVariableHeaders = mutableMapOf<String, String>()
+        idempotencyKey?.apply { localVariableHeaders["Idempotency-Key"] = this.toString() }
+
+        val localVariableConfig = RequestConfig<kotlin.Any?>(
+            RequestMethod.POST,
+            "/api/public/v1/items/{id}/update-listings".replace("{" + "id" + "}", "$id"),
+            query = localVariableQuery,
+            headers = localVariableHeaders,
+            requiresAuthentication = true,
+        )
+
+        return jsonRequest(
+            localVariableConfig,
+            localVariableBody,
+            localVariableAuthNames
+        ).wrap()
+    }
+
+
+
+    /**
+     * Set the price of an item on one marketplace
+     * Sets what the item&#39;s tab on one marketplace replaces of the item, its &#x60;price&#x60; today, as the app does when the seller types a price in the tab of a marketplace (« Modifié pour &lt;plateforme&gt; »): a price different from the item&#39;s own &#x60;estimatedPrice&#x60;, on Vinted, Leboncoin or any other marketplace (&#x60;platform&#x60; is one of EBAY, ETSY, SHOPIFY, SUMUP, VINTED, VESTIAIRE, LEBONCOIN). It is a JSON merge patch: a field left out keeps its value, &#x60;price: null&#x60; takes the price back to the item&#39;s own, &#x60;{}&#x60; changes nothing. The price is in the item&#39;s currency (&#x60;{amount, currency}&#x60;, EUR when it has none; another currency is a &#x60;422 currency_mismatch&#x60;), from 0.01 to 30,000. It is written on every account the seller has on the marketplace: an account where the item is not online publishes at it, the next time the item is published or republished, and an account where the item is online gets its listing edited to it at once, when the marketplace allows it (read the result on &#x60;GET /items/{id}/listings&#x60;). A republication with &#x60;targetPrice&#x60; is another way to set the price of an online listing. An item imported as a purchase is refused (&#x60;400 items_purchase_not_sellable&#x60;). Requires &#x60;items:write&#x60;.
+     * @param id The item&#39;s identifier, a number.
+     * @param platform The marketplace of the tab: one of EBAY, ETSY, SHOPIFY, SUMUP, VINTED, VESTIAIRE, LEBONCOIN.
+     * @param platformListingUpdateRequest 
+     * @return PlatformListing
+     */
+    @Suppress("UNCHECKED_CAST")
+    open suspend fun updatePlatformListing(id: kotlin.Long, platform: kotlin.String, platformListingUpdateRequest: PlatformListingUpdateRequest): HttpResponse<PlatformListing> {
+
+        val localVariableAuthNames = listOf<String>("bearerAuth")
+
+        val localVariableBody = platformListingUpdateRequest
+
+        val localVariableQuery = mutableMapOf<String, List<String>>()
+        val localVariableHeaders = mutableMapOf<String, String>()
+
+        val localVariableConfig = RequestConfig<kotlin.Any?>(
+            RequestMethod.PATCH,
+            "/api/public/v1/items/{id}/platform-listings/{platform}".replace("{" + "id" + "}", "$id").replace("{" + "platform" + "}", "$platform"),
             query = localVariableQuery,
             headers = localVariableHeaders,
             requiresAuthentication = true,

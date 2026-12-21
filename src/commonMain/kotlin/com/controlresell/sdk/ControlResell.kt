@@ -1,6 +1,8 @@
 package com.controlresell.sdk
 
 import com.controlresell.sdk.generated.apis.AccountsApi
+import com.controlresell.sdk.generated.apis.ActivityApi
+import com.controlresell.sdk.generated.apis.AiPhotosApi
 import com.controlresell.sdk.generated.apis.CatalogsApi
 import com.controlresell.sdk.generated.apis.ConversationsApi
 import com.controlresell.sdk.generated.apis.CustomersApi
@@ -8,7 +10,9 @@ import com.controlresell.sdk.generated.apis.FavoritesApi
 import com.controlresell.sdk.generated.apis.FilesApi
 import com.controlresell.sdk.generated.apis.ItemsApi
 import com.controlresell.sdk.generated.apis.MeApi
+import com.controlresell.sdk.generated.apis.NotificationsApi
 import com.controlresell.sdk.generated.apis.OrdersApi
+import com.controlresell.sdk.generated.apis.SavedFiltersApi
 import com.controlresell.sdk.generated.apis.WebhooksApi
 import com.controlresell.sdk.generated.infrastructure.ApiClient
 import io.ktor.client.HttpClient
@@ -54,6 +58,18 @@ class ControlResell(
 
     /** The seller the API key acts for. */
     val me: MeApi = MeApi(baseUrl, httpClient).authenticated()
+
+    /** The seller's activity feed: what the accounts did, as the app shows it. */
+    val activity: ActivityApi = ActivityApi(baseUrl, httpClient).authenticated()
+
+    /** The seller's notification settings. */
+    val notifications: NotificationsApi = NotificationsApi(baseUrl, httpClient).authenticated()
+
+    /** The seller's saved filters. */
+    val savedFilters: SavedFiltersApi = SavedFiltersApi(baseUrl, httpClient).authenticated()
+
+    /** The AI photos of the seller's items: the offer, the generation, keeping or discarding a result. */
+    val aiPhotos: AiPhotosApi = AiPhotosApi(baseUrl, httpClient).authenticated()
 
     /** The seller's marketplace accounts. */
     val accounts: AccountsApi = AccountsApi(baseUrl, httpClient).authenticated()
@@ -109,7 +125,7 @@ class ControlResell(
         const val API_KEY_VARIABLE: String = "CONTROLRESELL_API_KEY"
 
         /** The version of this SDK. */
-        const val VERSION: String = "1.0.0"
+        const val VERSION: String = "1.1.0"
 
         /** The `User-Agent` of every call. */
         const val USER_AGENT: String = "controlresell-kotlin/$VERSION"

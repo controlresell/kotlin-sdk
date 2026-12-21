@@ -1,6 +1,9 @@
 package com.controlresell.sdk
 
 import com.controlresell.sdk.generated.models.Account
+import com.controlresell.sdk.generated.models.ActivityEvent
+import com.controlresell.sdk.generated.models.AiPhoto
+import com.controlresell.sdk.generated.models.AiRepublicationBackground
 import com.controlresell.sdk.generated.models.CatalogBrand
 import com.controlresell.sdk.generated.models.CatalogCategory
 import com.controlresell.sdk.generated.models.CatalogSize
@@ -9,9 +12,11 @@ import com.controlresell.sdk.generated.models.Conversation
 import com.controlresell.sdk.generated.models.Customer
 import com.controlresell.sdk.generated.models.Favorite
 import com.controlresell.sdk.generated.models.Item
+import com.controlresell.sdk.generated.models.ItemHistoryEntry
 import com.controlresell.sdk.generated.models.Message
 import com.controlresell.sdk.generated.models.Order
 import com.controlresell.sdk.generated.models.OrderLabel
+import com.controlresell.sdk.generated.models.SavedFilter
 import com.controlresell.sdk.generated.models.WebhookDelivery
 import com.controlresell.sdk.generated.models.WebhookEvent
 import kotlinx.coroutines.flow.Flow
@@ -216,4 +221,41 @@ fun ControlResell.listAllItemFavorites(id: Long, from: Instant? = null, to: Inst
     paginate { cursor ->
         favorites.listItemFavorites(id = id, limit = pageSize, cursor = cursor, from = from, to = to).body()
             .let { Page(it.`data`, it.nextCursor) }
+    }
+
+/**
+ * Every event of the seller's activity feed, the most recent first, filtered as
+ * [ActivityApi.listActivity][com.controlresell.sdk.generated.apis.ActivityApi.listActivity] ([from] is inclusive and
+ * [to] exclusive; [kinds] keeps these kinds of event).
+ */
+fun ControlResell.listAllActivity(
+    from: Instant? = null,
+    to: Instant? = null,
+    kinds: List<String>? = null,
+    accountId: String? = null,
+    pageSize: Int? = null,
+): Flow<ActivityEvent> = paginate { cursor ->
+    activity.listActivity(limit = pageSize, cursor = cursor, from = from, to = to, kinds = kinds, accountId = accountId).body()
+        .let { Page(it.`data`, it.nextCursor) }
+}
+
+/** Every entry of the history of the item [id]. */
+fun ControlResell.listAllItemHistory(id: Long, pageSize: Int? = null): Flow<ItemHistoryEntry> = paginate { cursor ->
+    items.listItemHistory(id = id, limit = pageSize, cursor = cursor).body().let { Page(it.`data`, it.nextCursor) }
+}
+
+/** Every saved filter of the seller. */
+fun ControlResell.listAllSavedFilters(pageSize: Int? = null): Flow<SavedFilter> = paginate { cursor ->
+    savedFilters.listSavedFilters(limit = pageSize, cursor = cursor).body().let { Page(it.`data`, it.nextCursor) }
+}
+
+/** Every AI photo of the item [itemId]. */
+fun ControlResell.listAllAiPhotos(itemId: Long, pageSize: Int? = null): Flow<AiPhoto> = paginate { cursor ->
+    aiPhotos.listAiPhotos(itemId = itemId, limit = pageSize, cursor = cursor).body().let { Page(it.`data`, it.nextCursor) }
+}
+
+/** Every background an AI photo can be republished with. */
+fun ControlResell.listAllAiRepublicationBackgrounds(pageSize: Int? = null): Flow<AiRepublicationBackground> =
+    paginate { cursor ->
+        aiPhotos.listAiRepublicationBackgrounds(limit = pageSize, cursor = cursor).body().let { Page(it.`data`, it.nextCursor) }
     }

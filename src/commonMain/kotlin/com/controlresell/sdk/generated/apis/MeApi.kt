@@ -24,7 +24,13 @@
 package com.controlresell.sdk.generated.apis
 
 import com.controlresell.sdk.generated.models.ErrorResponse
+import com.controlresell.sdk.generated.models.Goals
+import com.controlresell.sdk.generated.models.GoalsUpdateRequest
 import com.controlresell.sdk.generated.models.Me
+import com.controlresell.sdk.generated.models.MeUpdateRequest
+import com.controlresell.sdk.generated.models.Subscription
+import com.controlresell.sdk.generated.models.SubscriptionCancellationRequest
+import com.controlresell.sdk.generated.models.SubscriptionPauseRequest
 
 import com.controlresell.sdk.generated.infrastructure.*
 import io.ktor.client.HttpClient
@@ -56,6 +62,71 @@ open class MeApi : ApiClient {
     ): super(baseUrl = baseUrl, httpClient = httpClient)
 
     /**
+     * Cancel the subscription at the end of the period paid
+     * Cancels the seller&#39;s subscription as the app&#39;s cancellation confirms it, with the reason the seller picked: it ends at the end of the period paid (during a pause, just before the planned resume), the accounts keep running until then, and a confirmation e-mail is sent. Nothing is refunded, no discount is offered. &#x60;DELETE /subscription/cancellation&#x60; withdraws it until that date. Sent again while it is set, it changes nothing. Refused like on the app&#39;s Subscription page, nothing changed: 409 &#x60;subscriptions_none&#x60; (no live subscription), &#x60;subscriptions_contact_support&#x60; (several). Also 409 &#x60;subscriptions_request_in_progress&#x60; (another subscription request of the seller is running: ask again) and &#x60;subscriptions_period_end_unsettled&#x60; (the new billing cycle is still being created: ask again in a minute). The answer is the subscription as &#x60;GET /subscription&#x60; reads it after the change. Requires &#x60;subscription:write&#x60;.
+     * @param subscriptionCancellationRequest 
+     * @return Subscription
+     */
+    @Suppress("UNCHECKED_CAST")
+    open suspend fun cancelSubscription(subscriptionCancellationRequest: SubscriptionCancellationRequest): HttpResponse<Subscription> {
+
+        val localVariableAuthNames = listOf<String>("bearerAuth")
+
+        val localVariableBody = subscriptionCancellationRequest
+
+        val localVariableQuery = mutableMapOf<String, List<String>>()
+        val localVariableHeaders = mutableMapOf<String, String>()
+
+        val localVariableConfig = RequestConfig<kotlin.Any?>(
+            RequestMethod.PUT,
+            "/api/public/v1/subscription/cancellation",
+            query = localVariableQuery,
+            headers = localVariableHeaders,
+            requiresAuthentication = true,
+        )
+
+        return jsonRequest(
+            localVariableConfig,
+            localVariableBody,
+            localVariableAuthNames
+        ).wrap()
+    }
+
+
+
+    /**
+     * Read the seller&#39;s goals
+     * The seller&#39;s goals, as Settings › My goals shows them in the app. A goal is &#x60;null&#x60; until set, never a zero: &#x60;monthlyRevenue&#x60;, the revenue to reach each calendar month, an amount in &#x60;EUR&#x60; from 1 to 1,000,000; &#x60;dailyPublications&#x60;, the publications to reach each day, a whole number from 1 to 500. They only change what the app&#39;s goal widgets show: nothing is published or sent. Open to every API key, whatever its scopes.
+     * @return Goals
+     */
+    @Suppress("UNCHECKED_CAST")
+    open suspend fun getGoals(): HttpResponse<Goals> {
+
+        val localVariableAuthNames = listOf<String>("bearerAuth")
+
+        val localVariableBody = 
+            io.ktor.client.utils.EmptyContent
+
+        val localVariableQuery = mutableMapOf<String, List<String>>()
+        val localVariableHeaders = mutableMapOf<String, String>()
+
+        val localVariableConfig = RequestConfig<kotlin.Any?>(
+            RequestMethod.GET,
+            "/api/public/v1/goals",
+            query = localVariableQuery,
+            headers = localVariableHeaders,
+            requiresAuthentication = true,
+        )
+
+        return request(
+            localVariableConfig,
+            localVariableBody,
+            localVariableAuthNames
+        ).wrap()
+    }
+
+
+    /**
      * The seller the credential acts for
      * The one route a plan without the public API can call.
      * @return Me
@@ -85,6 +156,201 @@ open class MeApi : ApiClient {
             localVariableAuthNames
         ).wrap()
     }
+
+
+    /**
+     * Read the seller&#39;s subscription
+     * The seller&#39;s subscription: its state and dates (trial, renewal, scheduled cancellation or pause), the plans and add-ons held, each limit with what is used, and the features included. Open to every API key, whatever its scopes.
+     * @return Subscription
+     */
+    @Suppress("UNCHECKED_CAST")
+    open suspend fun getSubscription(): HttpResponse<Subscription> {
+
+        val localVariableAuthNames = listOf<String>("bearerAuth")
+
+        val localVariableBody = 
+            io.ktor.client.utils.EmptyContent
+
+        val localVariableQuery = mutableMapOf<String, List<String>>()
+        val localVariableHeaders = mutableMapOf<String, String>()
+
+        val localVariableConfig = RequestConfig<kotlin.Any?>(
+            RequestMethod.GET,
+            "/api/public/v1/subscription",
+            query = localVariableQuery,
+            headers = localVariableHeaders,
+            requiresAuthentication = true,
+        )
+
+        return request(
+            localVariableConfig,
+            localVariableBody,
+            localVariableAuthNames
+        ).wrap()
+    }
+
+
+    /**
+     * Pause the subscription for 1 or 2 months
+     * Pauses the seller&#39;s subscription as « Mettre en pause » in the app: the pause starts at the end of the period paid (until then the state stays &#x60;ACTIVE&#x60;, with &#x60;pauseStartsAt&#x60; and &#x60;resumesAt&#x60;), then 1 or 2 months go without an invoice, the marketplace accounts are disconnected and the AI stops; stock, listings and settings are kept, and billing resumes on its own at &#x60;resumesAt&#x60;. Only a plainly active monthly subscription is paused: in a trial, unpaid, cancelling, annual, or already paused or about to be, it is refused (409 &#x60;subscriptions_not_pausable&#x60;), except the same pause sent again, answered as set; another length than 1 or 2 months is refused (400 &#x60;subscriptions_invalid_pause_duration&#x60;). Refused like on the app&#39;s Subscription page, nothing changed: 409 &#x60;subscriptions_none&#x60; (no live subscription), &#x60;subscriptions_contact_support&#x60; (several). The answer is the subscription as &#x60;GET /subscription&#x60; reads it after the change. Requires &#x60;subscription:write&#x60;.
+     * @param subscriptionPauseRequest 
+     * @return Subscription
+     */
+    @Suppress("UNCHECKED_CAST")
+    open suspend fun pauseSubscription(subscriptionPauseRequest: SubscriptionPauseRequest): HttpResponse<Subscription> {
+
+        val localVariableAuthNames = listOf<String>("bearerAuth")
+
+        val localVariableBody = subscriptionPauseRequest
+
+        val localVariableQuery = mutableMapOf<String, List<String>>()
+        val localVariableHeaders = mutableMapOf<String, String>()
+
+        val localVariableConfig = RequestConfig<kotlin.Any?>(
+            RequestMethod.PUT,
+            "/api/public/v1/subscription/pause",
+            query = localVariableQuery,
+            headers = localVariableHeaders,
+            requiresAuthentication = true,
+        )
+
+        return jsonRequest(
+            localVariableConfig,
+            localVariableBody,
+            localVariableAuthNames
+        ).wrap()
+    }
+
+
+
+    /**
+     * End the pause, or cancel it before it starts
+     * Ends the pause of the seller&#39;s subscription, as the app does: a pause that has not started yet is cancelled (« Annuler la pause »), nothing is billed; a running pause ends now (« Reprendre maintenant »): **a new cycle starts today and is billed in full today**, and the marketplace accounts are reconnected by the seller. Refused while a cancellation made during the pause stands (409 &#x60;subscriptions_resume_not_allowed&#x60;: withdraw it first). Without a pause, nothing changes. The answer is the subscription as &#x60;GET /subscription&#x60; reads it after the change. Requires &#x60;subscription:write&#x60;.
+     * @return Subscription
+     */
+    @Suppress("UNCHECKED_CAST")
+    open suspend fun resumeSubscription(): HttpResponse<Subscription> {
+
+        val localVariableAuthNames = listOf<String>("bearerAuth")
+
+        val localVariableBody = 
+            io.ktor.client.utils.EmptyContent
+
+        val localVariableQuery = mutableMapOf<String, List<String>>()
+        val localVariableHeaders = mutableMapOf<String, String>()
+
+        val localVariableConfig = RequestConfig<kotlin.Any?>(
+            RequestMethod.DELETE,
+            "/api/public/v1/subscription/pause",
+            query = localVariableQuery,
+            headers = localVariableHeaders,
+            requiresAuthentication = true,
+        )
+
+        return request(
+            localVariableConfig,
+            localVariableBody,
+            localVariableAuthNames
+        ).wrap()
+    }
+
+
+    /**
+     * Withdraw the scheduled cancellation
+     * Withdraws the scheduled cancellation of the seller&#39;s subscription, as « Annuler ma résiliation » in the app, as long as its date has not passed: every end set on the live subscription is lifted, one set outside the app included, and it renews again (&#x60;PAUSED&#x60; stays paused, &#x60;GRACE_PERIOD&#x60; stays unpaid). Nothing is billed now. Without a scheduled cancellation, nothing changes. The answer is the subscription as &#x60;GET /subscription&#x60; reads it after the change. Requires &#x60;subscription:write&#x60;.
+     * @return Subscription
+     */
+    @Suppress("UNCHECKED_CAST")
+    open suspend fun undoSubscriptionCancellation(): HttpResponse<Subscription> {
+
+        val localVariableAuthNames = listOf<String>("bearerAuth")
+
+        val localVariableBody = 
+            io.ktor.client.utils.EmptyContent
+
+        val localVariableQuery = mutableMapOf<String, List<String>>()
+        val localVariableHeaders = mutableMapOf<String, String>()
+
+        val localVariableConfig = RequestConfig<kotlin.Any?>(
+            RequestMethod.DELETE,
+            "/api/public/v1/subscription/cancellation",
+            query = localVariableQuery,
+            headers = localVariableHeaders,
+            requiresAuthentication = true,
+        )
+
+        return request(
+            localVariableConfig,
+            localVariableBody,
+            localVariableAuthNames
+        ).wrap()
+    }
+
+
+    /**
+     * Change the seller&#39;s goals
+     * Changes the seller&#39;s goals, as Settings › My goals saves them in the app, with a JSON merge patch: a goal left out keeps its value, a goal set to &#x60;null&#x60; is cleared. A goal is &#x60;null&#x60; until set, never a zero: &#x60;monthlyRevenue&#x60;, the revenue to reach each calendar month, an amount in &#x60;EUR&#x60; from 1 to 1,000,000; &#x60;dailyPublications&#x60;, the publications to reach each day, a whole number from 1 to 500. They only change what the app&#39;s goal widgets show: nothing is published or sent. A goal out of its bounds is refused (&#x60;invalid_goal&#x60;, &#x60;params.field&#x60;) and nothing is written. Requires &#x60;items:write&#x60;.
+     * @param goalsUpdateRequest 
+     * @return Goals
+     */
+    @Suppress("UNCHECKED_CAST")
+    open suspend fun updateGoals(goalsUpdateRequest: GoalsUpdateRequest): HttpResponse<Goals> {
+
+        val localVariableAuthNames = listOf<String>("bearerAuth")
+
+        val localVariableBody = goalsUpdateRequest
+
+        val localVariableQuery = mutableMapOf<String, List<String>>()
+        val localVariableHeaders = mutableMapOf<String, String>()
+
+        val localVariableConfig = RequestConfig<kotlin.Any?>(
+            RequestMethod.PATCH,
+            "/api/public/v1/goals",
+            query = localVariableQuery,
+            headers = localVariableHeaders,
+            requiresAuthentication = true,
+        )
+
+        return jsonRequest(
+            localVariableConfig,
+            localVariableBody,
+            localVariableAuthNames
+        ).wrap()
+    }
+
+
+
+    /**
+     * Change the seller&#39;s username or language
+     * Changes the seller&#39;s username (the pseudonym the app shows in its rankings) or the language of their account (the one their notifications and e-mails are written in), as the app&#39;s Settings change them. A field left out keeps its value; neither can be cleared. The username is 3 to 12 letters without accent, digits, &#x60;-&#x60; or &#x60;_&#x60; (&#x60;users_username_invalid&#x60; otherwise); the language one of de, en, es, fr, it, nl, pl, pt (&#x60;users_language_invalid&#x60; otherwise); nothing is written then. An app where the seller picked a language by hand keeps showing that one. Requires &#x60;items:write&#x60;.
+     * @param meUpdateRequest 
+     * @return Me
+     */
+    @Suppress("UNCHECKED_CAST")
+    open suspend fun updateMe(meUpdateRequest: MeUpdateRequest): HttpResponse<Me> {
+
+        val localVariableAuthNames = listOf<String>("bearerAuth")
+
+        val localVariableBody = meUpdateRequest
+
+        val localVariableQuery = mutableMapOf<String, List<String>>()
+        val localVariableHeaders = mutableMapOf<String, String>()
+
+        val localVariableConfig = RequestConfig<kotlin.Any?>(
+            RequestMethod.PATCH,
+            "/api/public/v1/me",
+            query = localVariableQuery,
+            headers = localVariableHeaders,
+            requiresAuthentication = true,
+        )
+
+        return jsonRequest(
+            localVariableConfig,
+            localVariableBody,
+            localVariableAuthNames
+        ).wrap()
+    }
+
 
 
 }

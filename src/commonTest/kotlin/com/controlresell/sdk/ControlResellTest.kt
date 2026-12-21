@@ -17,6 +17,8 @@ import com.controlresell.sdk.generated.models.ItemUpdateRequest
 import com.controlresell.sdk.generated.models.Money
 import com.controlresell.sdk.generated.models.PriceDropRequest
 import com.controlresell.sdk.generated.models.PublishRequest
+import com.controlresell.sdk.generated.models.CancelActionRequest
+import com.controlresell.sdk.generated.models.FileImportRequest
 import com.controlresell.sdk.generated.models.RepublishRequest
 import com.controlresell.sdk.generated.models.SendMessageRequest
 import com.controlresell.sdk.generated.models.SendOfferRequest
@@ -588,5 +590,63 @@ class ControlResellTest {
             else respond("""{"id":"f1","uploadUrl":"https://s3.test/put"}""", HttpStatusCode.Created, jsonHeaders)
         }
         assertFailsWith<PermissionDeniedException> { sdk.uploadFile(byteArrayOf(1), "a.jpg", "image/jpeg") }
+    }
+
+    @Test
+    fun newPaginatedLists_readEveryPage_withTheSameFilters() = runTest {
+        val seen = mutableListOf<Pair<String, Map<String, String?>>>()
+        val sdk = client { request ->
+            val p = request.url.parameters
+            seen += request.url.encodedPath to mapOf("cursor" to p["cursor"], "limit" to p["limit"], "itemId" to p["itemId"], "accountId" to p["accountId"])
+            respond("""{"data":[],"nextCursor":${if (p["cursor"] == null) "\"c2\"" else "null"}}""", HttpStatusCode.OK, jsonHeaders)
+        }
+        assertTrue(sdk.listAllActivity(accountId = ACCOUNT, pageSize = 10).toList().isEmpty())
+        assertTrue(sdk.listAllItemHistory(7).toList().isEmpty())
+        assertTrue(sdk.listAllSavedFilters().toList().isEmpty())
+        assertTrue(sdk.listAllAiPhotos(7).toList().isEmpty())
+        assertTrue(sdk.listAllAiRepublicationBackgrounds().toList().isEmpty())
+
+        assertEquals(
+            listOf(
+                "/api/public/v1/activity", "/api/public/v1/activity", "/api/public/v1/items/7/history", "/api/public/v1/items/7/history",
+                "/api/public/v1/saved-filters", "/api/public/v1/saved-filters", "/api/public/v1/ai-photos", "/api/public/v1/ai-photos",
+                "/api/public/v1/ai-photos/republication-backgrounds", "/api/public/v1/ai-photos/republication-backgrounds",
+            ),
+            seen.map { it.first },
+        )
+        assertEquals(mapOf("cursor" to "c2", "limit" to "10", "itemId" to null, "accountId" to ACCOUNT), seen[1].second)
+        assertEquals("7", seen[6].second["itemId"])
+        assertEquals("c2", seen[7].second["cursor"])
+    }
+
+    @Test
+    fun importFile_getsAKey_andPostsTheAddress() = runTest {
+        val requests = mutableListOf<HttpRequestData>()
+        val sdk = client { request ->
+            requests += request
+            respond("""{"id":"f1","url":"https://cdn.test/f1.jpg","createdAt":"2026-10-21T10:00:00Z","status":"CONFIRMED"}""", HttpStatusCode.Created, jsonHeaders)
+        }
+        val file = sdk.files.importFile("k1", FileImportRequest(url = "https://example.com/a.jpg")).body()
+        assertEquals("f1", file.id)
+        assertEquals(HttpMethod.Post, requests.single().method)
+        assertEquals("/api/public/v1/files/import", requests.single().url.encodedPath)
+        assertEquals("k1", requests.single().headers[IDEMPOTENCY_KEY_HEADER])
+    }
+
+    @Test
+    fun newRoutes_postWithoutAKeyOfTheCaller_getOneOfTheSdk_andErrorsAreTyped() = runTest {
+        val requests = mutableListOf<HttpRequestData>()
+        val sdk = client { request ->
+            requests += request
+            if (request.url.encodedPath.endsWith("/subscription")) error(HttpStatusCode.NotFound, "not_found")
+            else respond("", HttpStatusCode.NoContent)
+        }
+        sdk.accounts.unlockAccount(ACCOUNT)
+        sdk.items.cancelItemAction(7, "k2", CancelActionRequest(action = "PUBLISH", accountIds = listOf(ACCOUNT)))
+        assertFailsWith<NotFoundException> { sdk.me.getSubscription() }
+        assertEquals(HttpMethod.Delete, requests[0].method)
+        assertEquals("/api/public/v1/accounts/$ACCOUNT/lock", requests[0].url.encodedPath)
+        assertEquals("/api/public/v1/items/7/cancel", requests[1].url.encodedPath)
+        assertEquals("k2", requests[1].headers[IDEMPOTENCY_KEY_HEADER])
     }
 }
